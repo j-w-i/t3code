@@ -257,15 +257,24 @@ describe("DocumentText", () => {
           run('<a:latin typeface="Wingdings"/>', "\uf0e0") +
           run('<a:latin typeface="Symbol"/><a:sym typeface="Wingdings"/>', "\uf0e0") +
           run('<a:latin typeface="Symbol"/>', "\uf081") +
+          // A run without a font of its own takes its paragraph's, then its list level's in the shape.
+          '</a:p></p:txBody></p:sp><p:sp><p:txBody><a:lstStyle><a:lvl1pPr><a:defRPr><a:latin typeface="Symbol"/></a:defRPr></a:lvl1pPr><a:lvl2pPr><a:defRPr><a:latin typeface="Wingdings"/></a:defRPr></a:lvl2pPr></a:lstStyle><a:p>' +
+          run("", "\uf061") +
+          "<a:r><a:t>\uf062</a:t></a:r>" +
+          run('<a:latin typeface="Wingdings"/>', "\uf0e0") +
+          '</a:p><a:p><a:pPr lvl="1"/>' +
+          run("", "\uf0e0") +
+          '</a:p><a:p><a:pPr lvl="1"><a:defRPr><a:latin typeface="Symbol"/></a:defRPr></a:pPr>' +
+          run("", "\uf0b1") +
           "</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>",
       });
       NodeFS.writeFileSync(path, Buffer.concat([...local, ...central, end]));
       const stale = path + "-v24.txt";
       NodeFS.writeFileSync(stale, "Angle  = 52");
-      const expected = "## Slide 1\nAngle α = 5±2 \uf0ae\uf0e0\uf0e0\uf081";
+      const expected = "## Slide 1\nAngle α = 5±2 \uf0ae\uf0e0\uf0e0\uf081\nαβ\uf0e0\n\uf0e0\n±";
       expect(yield* Effect.promise(() => extractDocumentText(path, ".pptx"))).toBe(expected);
       const sidecar = yield* documents.ensure(path);
-      expect(sidecar).toBe(path + "-v27.txt");
+      expect(sidecar).toBe(path + "-v28.txt");
       expect(NodeFS.readFileSync(sidecar!, "utf8")).toBe(expected);
       expect(attachmentStoragePaths(path)).toContain(stale);
     }).pipe(Effect.provide(layer)),
@@ -1182,7 +1191,7 @@ describe("DocumentText", () => {
         NodeFS.writeFileSync(stale, "([a+b])^2");
         const expected = (word ? "" : "## Slide 1\n") + cases.map(([, text]) => text).join("\n");
         expect(yield* Effect.promise(() => extractDocumentText(path, extension))).toBe(expected);
-        const current = path + (word ? "-v34.txt" : "-v27.txt");
+        const current = path + (word ? "-v34.txt" : "-v28.txt");
         expect(yield* documents.ensure(path)).toBe(current);
         expect(NodeFS.readFileSync(current, "utf8")).toBe(expected);
         expect(attachmentStoragePaths(path)).toContain(stale);
@@ -1777,7 +1786,7 @@ describe("DocumentText", () => {
                     : item.ext === "docx"
                       ? path + "-v34.txt"
                       : item.ext === "pptx"
-                        ? path + "-v27.txt"
+                        ? path + "-v28.txt"
                         : item.ext === "epub"
                           ? path + "-v27.txt"
                           : extractedTextPath(path);

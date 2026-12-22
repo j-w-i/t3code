@@ -281,7 +281,7 @@ interface XmlNode {
   imageDescription?: string;
   pptxHidden?: boolean;
   pptxScript?: "superscript" | "subscript" | undefined;
-  pptxSymbol?: boolean;
+  pptxSymbol?: boolean | undefined;
   docxHidden?: boolean;
   officeHiddenContent?: boolean;
   wordPictureDescription?: string;
@@ -1710,12 +1710,8 @@ function xml(
     }
     if (extension === ".pptx" && parent.name === "r") {
       // Symbol-font runs store their glyphs as F000-offset private-use characters.
-      if (node.name === "rPr") {
-        const fonts = children(node);
-        const font =
-          fonts.find(({ name }) => name === "sym") ?? fonts.find(({ name }) => name === "latin");
-        parent.pptxSymbol = font?.attrs.typeface?.trim().toLowerCase() === "symbol";
-      }
+      if (node.name === "rPr") parent.pptxSymbol = pptxSymbolFont(node);
+      if (node.name === "t") parent.pptxSymbol ??= pptxInheritedSymbolFont(stack);
       if (node.name === "rPr" && tag.attributes.baseline) {
         const baseline = tag.attributes.baseline.trim();
         // DrawingML stores percentages in thousandths or with an explicit % sign.
@@ -2332,6 +2328,28 @@ function scriptRun(run: XmlNode, script: "superscript" | "subscript") {
   const value = run.children.join("");
   const scripted = scriptText(value, script);
   if (scripted !== value) run.children = [scripted];
+}
+
+/** Whether these run properties draw in the Symbol font; undefined when they name no font. */
+function pptxSymbolFont(properties: XmlNode | undefined) {
+  const font = childNamed(properties, "sym") ?? childNamed(properties, "latin");
+  return font && font.attrs.typeface?.trim().toLowerCase() === "symbol";
+}
+
+function pptxInheritedSymbolFont(scope: readonly XmlNode[]) {
+  // Both elements lead their parent, so a run never searches its earlier siblings for them.
+  const leading = (owner: string, name: string) =>
+    scope
+      .findLast((node) => node.name === owner)
+      ?.children.slice(0, 2)
+      .find((child): child is XmlNode => typeof child !== "string" && child.name === name);
+  const paragraph = leading("p", "pPr");
+  // Paragraph levels count from zero, list style levels from one.
+  const level = `lvl${Number(paragraph?.attrs.lvl ?? 0) + 1}pPr`;
+  return (
+    pptxSymbolFont(childNamed(paragraph, "defRPr")) ??
+    pptxSymbolFont(childNamed(childNamed(leading("txBody", "lstStyle"), level), "defRPr"))
+  );
 }
 
 function pptxFirstSlideNumber(value: string | undefined) {
