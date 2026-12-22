@@ -1635,7 +1635,12 @@ const SubagentNotificationSource = Schema.Struct({
   kind: Schema.Literal("subagent"),
   childThreadId: Schema.optional(ThreadId),
 });
-const CommandNotificationSource = Schema.Struct({ kind: Schema.Literal("command") });
+/** Set when the notice covers one command, so joiners in its summary are that command's text. */
+const singleCommand = Schema.optional(Schema.Literal(true));
+const CommandNotificationSource = Schema.Struct({
+  kind: Schema.Literal("command"),
+  single: singleCommand,
+});
 const OrchestrationV2NotificationOutcome = Schema.Literals([
   "completed",
   "failed",
@@ -1685,7 +1690,10 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
         })),
       }),
     ),
-    Schema.Struct({ kind: Schema.Literal("background_command").transform("command") }),
+    Schema.Struct({
+      kind: Schema.Literal("background_command").transform("command"),
+      single: singleCommand,
+    }),
     SubagentNotificationSource,
     CommandNotificationSource,
     Schema.Struct({

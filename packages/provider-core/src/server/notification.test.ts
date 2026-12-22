@@ -8,6 +8,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
 import * as DateTime from "effect/DateTime";
 
 import { backgroundWorkNotification, notificationTurnItem } from "./notification.ts";
@@ -36,7 +37,7 @@ describe("backgroundWorkNotification", () => {
         { kind: "command", label: "npm test\nnpm run lint", outcome: "failed", exitCode: 1 },
       ]),
       {
-        source: { kind: "command" },
+        source: { kind: "command", single: true },
         outcome: "failed",
         summary: 'Command "npm test" failed (exit 1)',
         detail: "npm test\nnpm run lint",
@@ -53,6 +54,25 @@ describe("backgroundWorkNotification", () => {
       ]).summary,
       `Command "${"a".repeat(78)}…" finished`,
     );
+  });
+
+  // regression: #62596 a joiner inside one command's text read as two commands
+  it("tells one command holding a joiner from two commands with the same summary", () => {
+    const one = backgroundWorkNotification([
+      { kind: "command", label: 'a" and command "b', outcome: "completed" },
+    ]);
+    const two = backgroundWorkNotification([
+      { kind: "command", label: "a", outcome: "completed" },
+      { kind: "command", label: "b", outcome: "completed" },
+    ]);
+
+    assert.equal(one.summary, two.summary);
+    assert.deepEqual(commandNotificationLabel(one), {
+      label: 'Command "a" and command "b',
+      command: 'a" and command "b',
+      suffix: '" finished',
+    });
+    assert.isUndefined(commandNotificationLabel(two));
   });
 });
 

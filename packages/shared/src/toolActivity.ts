@@ -16,7 +16,11 @@ export function commandNotificationLabel(
     /^(Command "(.+))(" (?:finished|failed|was stopped|updated)(?: \(exit -?\d+\))?)$/u.exec(
       notification.summary,
     );
-  if (!match || MULTI_COMMAND_NOTIFICATION_JOINER.test(match[2]!)) return undefined;
+  if (!match) return undefined;
+  // Notices stored before `single` can only be told apart by their text.
+  if (!notification.source.single && MULTI_COMMAND_NOTIFICATION_JOINER.test(match[2]!)) {
+    return undefined;
+  }
   return { label: match[1]!, command: match[2]!, suffix: match[3]! };
 }
 
